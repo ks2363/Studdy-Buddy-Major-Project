@@ -1,27 +1,53 @@
+# core/explainer.py
+"""
+Explainer module for StudyBuddy.
+Generates adaptive explanations based on learner profile.
+"""
+
 from utils.gemini_helper import generate_response
 
-def explain_concept(concept: str, previous_context: str = "") -> str:
+# 🔹 Adaptive imports
+from core.learner_model import LearnerProfile
+from core.adaptive_policy import select_learning_strategy
+from core.adaptive_prompt import build_adaptive_prompt
+from core.interaction_logger import log_interaction
+
+
+def explain_concept(topic: str, previous_context: str = "") -> str:
     """
-    Explain a concept in simple terms, considering previous context for follow-up questions.
+    Generate an adaptive, easy-to-understand explanation of a topic.
+
+    Args:
+        topic (str): Topic or question to explain.
+        previous_context (str): Optional recent chat context.
+
+    Returns:
+        str: Markdown-formatted explanation.
     """
-    prompt = f"""
-You are Study Buddy, an AI-powered academic explainer.
-[Recent chat for context:]
+
+    # ---- STEP 1: Learner profiling ----
+    learner = LearnerProfile()
+    learner_context = learner.as_context()
+
+    # ---- STEP 2: Strategy selection ----
+    strategy = select_learning_strategy(learner_context)
+
+    # ---- STEP 3: Build adaptive prompt ----
+    content = f"""
+Previous conversation context:
 {previous_context}
 
-[Current topic/question:]
-{concept}
-
-Instructions:
-- If this is a topic (e.g., "Heap Sort", "Normalization in DBMS"):
-    - Start with a simple definition or analogy/real-life example.
-    - Follow with a step-by-step breakdown or main characteristics in bullet points.
-    - Add common mistakes or misconceptions (if any).
-    - End with 2-3 quick 'Key Takeaways' for revision.
-- If the input sounds like an instruction ("make a quiz", "summarize this"):
-    - Gently respond: "It looks like you might want to use the Quizzer or Summarizer mode instead."
-- Use information from the previous chat for follow-up or clarifying answers.
-- Keep language concise, avoid jargon unless needed, and always favor clarity.
-- Use Markdown formatting for structure.
+Topic / Question:
+{topic}
 """
-    return generate_response(prompt.strip())
+
+    adaptive_prompt = build_adaptive_prompt(content, strategy)
+
+    # ---- STEP 4: Log interaction ----
+    log_interaction(
+        mode="explainer",
+        learner_context=learner_context,
+        strategy=strategy
+    )
+
+    return generate_response(adaptive_prompt.strip())

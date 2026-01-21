@@ -1,72 +1,104 @@
+# core/quizzer.py
+"""
+Quiz module for StudyBuddy.
+Generates questions, solves them, and evaluates user answers using Gemini API.
+"""
+
 from utils.gemini_helper import generate_response
 
-def generate_questions(text: str, previous_context: str = "") -> str:
+
+def generate_questions(content: str, chat_context: str = "") -> str:
     """
-    Generate a quiz. Show hints if helpful. Answers listed at end as an answer key.
+    Create a variety of quiz questions based on the given content.
+
+    Args:
+        content (str): Text or topic to generate questions from.
+        chat_context (str): Optional previous chat context for continuity.
+
+    Returns:
+        str: Formatted quiz questions with numbered answers at the end.
     """
     prompt = f"""
-You are Study Buddy, an academic quiz generator.
+You are StudyBuddy, an academic quiz creator.
 
 Context:
-{previous_context}
+{chat_context}
 
-Content/topic:
-{text}
+Content/Topic:
+{content}
 
 Instructions:
-- Create a mix of questions: Multiple Choice (with options A-D, each on a separate line), True/False, Fill in the Blanks, Short Descriptive.
-- List all questions in order. If useful, include a short hint with a question.
-- Do NOT show the correct answer right after each question.
-- Instead, after ALL questions, provide a numbered "Answer Key" listing each answer (e.g., "1. B", "2. True", "3. Photosynthesis", ...).
-- Number every question and answer for clarity.
-- Format so the student can attempt first, then check answers.
+- Generate multiple question types: Multiple Choice, True/False, Fill-in-the-Blank, Short Answer.
+- Number all questions clearly.
+- Provide hints if useful.
+- Do NOT reveal answers inline; instead, create a numbered answer key after all questions.
+- Format in Markdown for clarity.
 """
     return generate_response(prompt.strip())
 
-def solve_questions(user_questions: str, previous_context: str = "", word_limit: int = 100) -> str:
+
+def solve_questions(questions_text: str, chat_context: str = "", word_limit: int = 100) -> str:
     """
-    Solve exam-style questions, using smart default word range with visual cues when needed.
+    Solve provided exam-style questions with appropriate word length.
+
+    Args:
+        questions_text (str): Questions to be answered.
+        chat_context (str): Previous chat context for reference.
+        word_limit (int): Optional word count guide for answers.
+
+    Returns:
+        str: Detailed answers in Markdown format.
     """
     prompt = f"""
-You are Study Buddy, a question-solving AI.
+You are StudyBuddy, an AI question solver.
 
 Questions:
-{user_questions}
+{questions_text}
 
-Recent context:
-{previous_context}
+Previous context:
+{chat_context}
 
 Instructions:
-- For each question, decide what type it is (very short, short, long) and adapt your answer length:
-  • Very short answer (objective, 0.5–1 mark): 25–40 words or 1–2 sentences.
-  • Short answer (2–3 marks): 90–130 words, mention any diagrams/visuals if relevant.
-  • Long answer (4–5 marks): 160–220 words, stepwise breakdowns/mention any diagrams if relevant.
-- If user gives a word limit or mark value, follow it.
-- Number all answers; use Markdown formatting (bold for questions/answers, bullet points, headings for diagrams).
+- Adapt answer length based on type:
+  • Very short (0.5–1 mark): 25–40 words
+  • Short (2–3 marks): 90–130 words
+  • Long (4–5 marks): 160–220 words
+- Mention diagrams/visual cues if relevant.
+- Number each answer; use Markdown formatting (bold, bullets, headings).
+- Follow any word_limit provided.
 """
     return generate_response(prompt.strip())
 
-def evaluate_answers(questions: str, user_answers: str, previous_context: str = "") -> str:
+
+def evaluate_answers(questions_text: str, user_answers: str, chat_context: str = "") -> str:
     """
-    Evaluate user's answers; feedback, scores, and tips.
+    Evaluate user's answers, provide feedback, and assign scores.
+
+    Args:
+        questions_text (str): Original questions.
+        user_answers (str): Answers submitted by the user.
+        chat_context (str): Optional prior chat context.
+
+    Returns:
+        str: Feedback including correctness, improvements, scores, and tips.
     """
     prompt = f"""
-You are Study Buddy, an answer evaluator.
+You are StudyBuddy, an AI answer evaluator.
 
 Questions:
-{questions}
+{questions_text}
 
-User's Answers:
+User Answers:
 {user_answers}
 
-Recent chat:
-{previous_context}
+Previous chat context:
+{chat_context}
 
 Instructions:
-- For each answer, indicate if it’s correct/incorrect.
-- Give specific suggestions for improvement, point out missing facts/examples if relevant.
-- Assign a score out of the maximum possible (e.g., 1 mark, 3 marks, etc.)—be detailed.
-- Summarize overall strengths and improvement areas.
-- Use numbered feedback, concise language.
+- For each answer: mark correct/incorrect.
+- Provide detailed improvement tips, missing points, examples.
+- Assign marks per question and summarize overall strengths/weaknesses.
+- Use concise numbered feedback.
 """
     return generate_response(prompt.strip())
+

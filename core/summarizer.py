@@ -1,39 +1,71 @@
+# core/summarizer.py
+"""
+Summarizer module for StudyBuddy.
+Generates concise, exam-ready summaries with adaptive personalization.
+"""
+
 from utils.gemini_helper import generate_response
 
-def summarize_text(text: str, previous_context: str = "", user_focus: str = "", extra_instruction: str = "") -> str:
-    """
-    Summarize study materials, aligning output for exam preparation if requested.
+# 🔹 Adaptive imports
+from core.learner_model import LearnerProfile
+from core.adaptive_policy import select_learning_strategy
+from core.adaptive_prompt import build_adaptive_prompt
+from core.interaction_logger import log_interaction
 
-    Notes:
-    - Keeps backwards compatibility with existing callers that pass `previous_context` or `user_focus`.
-    - `extra_instruction` (preferred) or `user_focus` will be used to adapt the output.
-    """
-    # Short-text guard
-    if not text or len(text.strip()) < 50:
-        return "⚠️ This text is too short to summarize. Please provide longer content."
 
-    # Prefer extra_instruction, fall back to user_focus (keeps compatibility)
+def summarize_text(
+    content: str,
+    chat_context: str = "",
+    user_focus: str = "",
+    extra_instruction: str = ""
+) -> str:
+    """
+    Produce a structured, adaptive summary of study material.
+
+    Args:
+        content (str): The text to summarize.
+        chat_context (str): Optional previous chat context.
+        user_focus (str): User-specified focus (legacy support).
+        extra_instruction (str): Preferred instruction to guide the summary.
+
+    Returns:
+        str: Markdown-formatted adaptive summary.
+    """
+
+    # Guard against too short text
+    if not content or len(content.strip()) < 50:
+        return "⚠️ The text is too short to summarize. Please provide more content."
+
+    # ---- STEP 1: Learner profiling ----
+    learner = LearnerProfile()
+    learner_context = learner.as_context()
+
+    # ---- STEP 2: Strategy selection (Contextual Bandit) ----
+    strategy = select_learning_strategy(learner_context)
+
+    # ---- STEP 3: Instruction preference ----
     instruction = extra_instruction.strip() if extra_instruction else user_focus.strip()
 
-    prompt = f"""
-You are Study Buddy, an academic summary AI.
-
-- If text is VERY short (<50 words), say: "This text is too short to summarize. Please provide longer content."
-- Otherwise, create a compact, exam-ready summary in clear, bullet-point sections:
-  - Core definitions
-  - Most important points (bullets)
-  - Key formulas or diagrams (if present)
-  - Application scenarios or examples
-  - Add 2-3 practice/follow-up questions based on the content
-
-If the user gives extra instructions (below), adapt output accordingly (e.g., "focus on applications"):
+    # Combine content + instruction
+    combined_content = f"""
+Additional user instruction:
 {instruction}
 
-Reference prior chat context if relevant:
-{previous_context}
+Previous chat context:
+{chat_context}
 
-Content:
-{text}
+Study material:
+{content}
 """
-    return generate_response(prompt.strip())
-# ...existing code...
+
+    # ---- STEP 4: Adaptive prompt generation ----
+    adaptive_prompt = build_adaptive_prompt(combined_content, strategy)
+
+    # ---- STEP 5: Log interaction (research data) ----
+    log_interaction(
+        mode="summarizer",
+        learner_context=learner_context,
+        strategy=strategy
+    )
+
+    return generate_response(adaptive_prompt.strip())

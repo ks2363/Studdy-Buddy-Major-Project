@@ -1,31 +1,51 @@
 # core/ai_utils.py
-#Handles API selection, loading keys, and LLM initialization.
+"""
+Handles API selection, loading keys, and initializing the LLM clients.
+Supports OpenAI and Gemini APIs.
+"""
+
 import os
 from dotenv import load_dotenv
 from openai import OpenAI
 import google.generativeai as genai
 
+# Load environment variables from .env
 load_dotenv()
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
+
 def get_llm_client(api_choice="OpenAI"):
-    """Initialize and return LLM client based on user choice."""
-    if api_choice == "OpenAI":
+    """
+    Initialize and return the language model client based on the selected API.
+
+    Args:
+        api_choice (str): "OpenAI" or "Gemini"
+
+    Returns:
+        tuple: (client_object, api_name)
+
+    Raises:
+        ValueError: If API key is missing or invalid API choice
+    """
+    api_choice = api_choice.strip().capitalize()
+    if api_choice == "Openai":
         if not OPENAI_API_KEY:
-            raise ValueError("❌ Missing OpenAI API Key in .env")
+            raise ValueError("❌ OpenAI API key not found in environment.")
         client = OpenAI(api_key=OPENAI_API_KEY)
         return client, "OpenAI"
+
     elif api_choice == "Gemini":
         if not GEMINI_API_KEY:
-            raise ValueError("❌ Missing Gemini API Key in .env")
+            raise ValueError("❌ Gemini API key not found in environment.")
         genai.configure(api_key=GEMINI_API_KEY)
         return genai, "Gemini"
-    else:
-        raise ValueError("Invalid API choice. Use 'OpenAI' or 'Gemini'.")
 
-print("🔑 OpenAI key loaded:", bool(os.getenv("OPENAI_API_KEY")))
-print(os.getenv("OPENAI_API_KEY"))
-print("🔑 Gemini key loaded:", bool(os.getenv("GEMINI_API_KEY")))
-print(os.getenv("GEMINI_API_KEY"))
+    else:
+        raise ValueError("Invalid API selection. Choose 'OpenAI' or 'Gemini'.")
+
+
+# Log status for development
+print("🔑 OpenAI API key present:", bool(OPENAI_API_KEY))
+print("🔑 Gemini API key present:", bool(GEMINI_API_KEY))
